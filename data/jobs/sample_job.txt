@@ -1,0 +1,26 @@
+Junior AI Engineer — NovaTech Solutions (Colombo, hybrid)
+
+About the role
+NovaTech builds AI assistants for banks and retailers. You will join a small team that designs,
+builds and deploys LLM-powered agents to production.
+
+Responsibilities
+- Build multi-step AI agents with LangGraph or LangChain.
+- Connect agents to tools and data using APIs and MCP (Model Context Protocol).
+- Deploy services with Docker on AWS.
+- Evaluate and monitor LLM applications in production.
+- Work with product managers to turn business needs into AI features.
+
+Requirements
+- Python and SQL
+- Experience with LLMs and prompt engineering
+- LangGraph or LangChain
+- Docker
+- REST APIs
+- Git
+
+Nice to have
+- AWS
+- FastAPI
+- Vector databases
+- LLM evaluation and monitoring tools such as Langfuse

@@ -1,0 +1,30 @@
+# Agent framework
+langgraph>=1.2
+langchain-core>=1.7
+langchain-mcp-adapters>=0.3
+
+# MCP (official Python SDK, includes FastMCP)
+mcp[cli]>=1.30
+
+# Local LLM (default). Optional free-tier providers: langchain-google-genai, langchain-groq
+langchain-ollama>=1.1
+
+# Tools used by our MCP servers
+pypdf>=7.0
+ddgs>=9.16
+
+# Reliability, validation, config
+pydantic>=2.14
+tenacity>=9.2
+python-dotenv>=1.0
+
+# Tracing
+langfuse>=5.2
+
+# UI
+streamlit>=1.67
+pandas>=2.2
+
+# Tests
+pytest>=8
+pytest-asyncio>=1.0

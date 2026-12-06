@@ -1,0 +1,210 @@
+"""
+Career MCP Server  (custom, built from scratch with the official MCP Python SDK)
+==============================================================================
+
+This is a *Model Context Protocol* server. Any MCP client (our LangGraph agent,
+Claude Desktop, VS Code, the MCP Inspector ...) can start it and use its tools.
+
+Tools exposed:
+    1. list_cv_files      -> which CV files are available
+    2. read_cv            -> read a CV (.pdf / .md / .txt) and return plain text
+    3. compare_skills     -> deterministic skill-gap analysis (no LLM needed)
+    4. save_cover_letter  -> write the APPROVED cover letter to disk
+    5. save_report        -> write the gap + learning-plan report to disk
+
+Run it alone for testing:
+    python mcp_servers/career_server.py            (stdio transport)
+    mcp dev mcp_servers/career_server.py           (opens the MCP Inspector UI)
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from datetime import datetime
+from difflib import SequenceMatcher
+from pathlib import Path
+
+from mcp.server.fastmcp import FastMCP
+
+# ---------------------------------------------------------------------------
+# Configuration (paths come from environment variables so the client decides)
+# ---------------------------------------------------------------------------
+ROOT = Path(__file__).resolve().parent.parent
+CV_DIR = Path(os.getenv("CV_DIR", ROOT / "data" / "cv")).resolve()
+OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", ROOT / "output")).resolve()
+ALLOWED_CV_TYPES = {".pdf", ".md", ".txt"}
+MAX_CV_CHARS = 20_000  # protect the LLM context window
+
+mcp = FastMCP("career-tools", log_level="WARNING")  # keep the terminal quiet
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def _safe_path(base: Path, filename: str) -> Path:
+    """Stop path-traversal attacks such as '../../etc/passwd'.
+
+    The agent (an LLM) chooses the filename, so we must never trust it.
+    """
+    candidate = (base / filename).resolve()
+    if base != candidate and base not in candidate.parents:
+        raise ValueError(f"Access denied: '{filename}' is outside {base.name}/")
+    return candidate
+
+
+def _safe_filename(name: str, default_ext: str) -> str:
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(name).stem).strip("_") or "file"
+    return f"{stem}{default_ext}"
+
+
+# Common abbreviations -> canonical skill names
+SKILL_ALIASES = {
+    "ml": "machine learning",
+    "dl": "deep learning",
+    "ai": "artificial intelligence",
+    "nlp": "natural language processing",
+    "cv": "computer vision",
+    "llm": "large language models",
+    "llms": "large language models",
+    "genai": "generative ai",
+    "js": "javascript",
+    "ts": "typescript",
+    "k8s": "kubernetes",
+    "gcp": "google cloud",
+    "aws": "amazon web services",
+    "postgres": "postgresql",
+    "sklearn": "scikit-learn",
+    "scikit learn": "scikit-learn",
+    "tf": "tensorflow",
+    "rag": "retrieval augmented generation",
+    "ci/cd": "cicd",
+    "ci cd": "cicd",
+}
+
+
+def _normalise(skill: str) -> str:
+    s = skill.lower().strip()
+    s = re.sub(r"\(.*?\)", "", s)          # drop "(advanced)" etc.
+    s = re.sub(r"[^a-z0-9+#/.\- ]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" .-")
+    return SKILL_ALIASES.get(s, s)
+
+
+def _matches(required: str, candidate_skills: list[str]) -> str | None:
+    """Return the candidate skill that matches `required`, or None."""
+    r = _normalise(required)
+    for original in candidate_skills:
+        c = _normalise(original)
+        if not c:
+            continue
+        if r == c:
+            return original
+        # "python" matches "python programming"; "docker" matches "docker compose"
+        if re.search(rf"\b{re.escape(r)}\b", c) or re.search(rf"\b{re.escape(c)}\b", r):
+            return original
+        if SequenceMatcher(None, r, c).ratio() >= 0.85:  # small typos / plurals
+            return original
+    return None
+
+
+# ---------------------------------------------------------------------------
+# MCP tools
+# ---------------------------------------------------------------------------
+@mcp.tool()
+def list_cv_files() -> list[str]:
+    """List the CV files available to read (PDF, Markdown or text)."""
+    if not CV_DIR.exists():
+        return []
+    return sorted(p.name for p in CV_DIR.iterdir() if p.suffix.lower() in ALLOWED_CV_TYPES)
+
+
+@mcp.tool()
+def read_cv(filename: str) -> str:
+    """Read a CV file and return its plain text.
+
+    Args:
+        filename: name of the file inside the CV folder, e.g. "my_cv.pdf".
+    """
+    path = _safe_path(CV_DIR, filename)
+    if path.suffix.lower() not in ALLOWED_CV_TYPES:
+        raise ValueError(f"Unsupported file type '{path.suffix}'. Use .pdf, .md or .txt")
+    if not path.exists():
+        raise FileNotFoundError(f"CV '{filename}' not found. Available: {list_cv_files()}")
+
+    if path.suffix.lower() == ".pdf":
+        from pypdf import PdfReader
+
+        text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+    else:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+
+    text = text.strip()
+    if not text:
+        raise ValueError("The CV is empty or is a scanned image PDF with no text layer.")
+    return text[:MAX_CV_CHARS]
+
+
+@mcp.tool()
+def compare_skills(
+    required_skills: list[str],
+    candidate_skills: list[str],
+    nice_to_have_skills: list[str] | None = None,
+) -> dict:
+    """Compare job skills with the candidate's skills and find the gaps.
+
+    Deterministic (rule-based) so the result is repeatable and testable.
+    Returns matched skills, missing must-have skills, missing nice-to-have
+    skills and a weighted match score from 0 to 100.
+    """
+    nice_to_have_skills = nice_to_have_skills or []
+
+    matched, missing_must, missing_nice = [], [], []
+    for skill in required_skills:
+        hit = _matches(skill, candidate_skills)
+        (matched.append({"required": skill, "evidence": hit}) if hit else missing_must.append(skill))
+
+    nice_matched = 0
+    for skill in nice_to_have_skills:
+        if _matches(skill, candidate_skills):
+            nice_matched += 1
+            matched.append({"required": skill, "evidence": _matches(skill, candidate_skills)})
+        else:
+            missing_nice.append(skill)
+
+    # Must-have skills count 80%, nice-to-have 20%
+    must_part = (len(required_skills) - len(missing_must)) / len(required_skills) if required_skills else 1
+    nice_part = nice_matched / len(nice_to_have_skills) if nice_to_have_skills else 1
+    score = round(100 * (0.8 * must_part + 0.2 * nice_part), 1)
+
+    return {
+        "matched": matched,
+        "missing_must_have": missing_must,
+        "missing_nice_to_have": missing_nice,
+        "match_score": score,
+    }
+
+
+@mcp.tool()
+def save_cover_letter(filename: str, content: str) -> str:
+    """Save an APPROVED cover letter as a Markdown file. Returns the saved path."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    path = _safe_path(OUTPUT_DIR, f"{stamp}_{_safe_filename(filename, '.md')}")
+    path.write_text(content, encoding="utf-8")
+    return str(path)
+
+
+@mcp.tool()
+def save_report(filename: str, content: str) -> str:
+    """Save the skill-gap and learning-plan report as Markdown. Returns the path."""
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    path = _safe_path(OUTPUT_DIR, f"{stamp}_{_safe_filename(filename, '.md')}")
+    path.write_text(content, encoding="utf-8")
+    return str(path)
+
+
+if __name__ == "__main__":
+    # stdio = the client starts this file as a child process and talks over stdin/stdout
+    mcp.run(transport="stdio")

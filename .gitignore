@@ -1,0 +1,11 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+output/*
+!output/.gitkeep
+# keep your real CV private
+data/cv/*
+!data/cv/sample_cv.md
