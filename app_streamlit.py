@@ -25,8 +25,9 @@ def cv_files() -> list[str]:
 # ---------------- sidebar ----------------
 with st.sidebar:
     st.header("Settings")
-    st.write(f"**LLM:** {settings.llm_provider} "
-             f"({settings.ollama_model if settings.llm_provider == 'ollama' else ''})")
+    model_name = {"ollama": settings.ollama_model, "gemini": settings.gemini_model,
+                  "groq": settings.groq_model}.get(settings.llm_provider, "")
+    st.write(f"**LLM:** {settings.llm_provider} ({model_name})")
     st.write(f"**Langfuse tracing:** {'on' if settings.langfuse_enabled else 'off'}")
     uploaded = st.file_uploader("Upload a CV (PDF / MD / TXT)", type=["pdf", "md", "txt"])
     if uploaded:

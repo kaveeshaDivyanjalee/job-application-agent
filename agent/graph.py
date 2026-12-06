@@ -234,7 +234,9 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
             cv_text=state.get("cv_text", "")[:4000],
         )
         msg = await writer_llm.ainvoke([SystemMessage(prompts.DRAFT_LETTER_SYSTEM), HumanMessage(user)])
-        letter = msg.content if isinstance(msg.content, str) else str(msg.content)
+        # .text joins only the text parts. Gemini and newer models return a list of
+        # content blocks (text + hidden "thinking" signatures), not a plain string.
+        letter = msg.text
         label = "revision" if feedback else "first draft"
         return {"cover_letter": letter.strip(), "review_feedback": "",
                 "steps": [step("draft_letter", t, detail=f"{label}, {len(letter.split())} words")]}

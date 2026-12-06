@@ -32,6 +32,9 @@ async def test_pauses_for_human_then_saves_after_approval(tmp_path):
     # 1. The agent stops and waits - nothing saved yet
     assert result.waiting_for_human
     assert "draft number 1" in result.review_request["cover_letter"]
+    # Gemini-style content blocks must become plain text (no list, no signature)
+    assert result.review_request["cover_letter"].startswith("Dear Hiring Manager")
+    assert "signature" not in result.review_request["cover_letter"]
     assert not list(tmp_path.glob("*cover_letter*"))
 
     # 2. Gaps found by the MCP compare_skills tool

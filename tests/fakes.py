@@ -32,4 +32,6 @@ class FakeLLM:
 
     async def ainvoke(self, messages, *args, **kwargs):
         self.letter_calls += 1
-        return AIMessage(content=f"Dear Hiring Manager,\nThis is draft number {self.letter_calls}.\nKaveesha")
+        text = f"Dear Hiring Manager,\nThis is draft number {self.letter_calls}.\nKaveesha"
+        # Return content blocks like Gemini does, so the test proves we extract plain text
+        return AIMessage(content=[{"type": "text", "text": text, "extras": {"signature": "abc123"}}])

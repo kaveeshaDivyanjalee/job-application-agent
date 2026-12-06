@@ -6,6 +6,8 @@ Rules:
 - Skills must be SHORT names (1-3 words): "Python", "Docker", "REST APIs", "LangGraph".
 - Split combined items: "Python/SQL" -> "Python", "SQL".
 - Put "nice to have", "a plus", "bonus", "preferred" skills in nice_to_have_skills.
+- Only TECHNICAL skills, tools and knowledge areas. Leave out soft skills such as
+  "problem-solving", "communication", "teamwork", "eagerness to learn".
 - Do not invent skills that are not in the advert."""
 
 EXTRACT_PROFILE_SYSTEM = """You are an expert CV analyst.

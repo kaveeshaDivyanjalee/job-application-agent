@@ -18,6 +18,22 @@ def test_compare_skills_finds_matches_aliases_and_gaps():
     assert result["match_score"] == 60.0  # 0.8 * 3/4 + 0.2 * 0
 
 
+def test_combined_skills_are_split():
+    result = cs.compare_skills(
+        required_skills=["AI/ML", "LangChain/LangGraph", "PyTorch or TensorFlow"],
+        candidate_skills=["Machine Learning", "LangChain", "TensorFlow"],
+    )
+    assert result["missing_must_have"] == []
+
+
+def test_aliases_and_plurals_match_as_written():
+    result = cs.compare_skills(
+        required_skills=["RAG", "LLMs", "PyTorch", "JSON"],
+        candidate_skills=["RAG basics", "LLM agents", "TensorFlow"],
+    )
+    assert result["missing_must_have"] == ["PyTorch", "JSON"]
+
+
 def test_read_cv_blocks_path_traversal():
     with pytest.raises(ValueError, match="Access denied"):
         cs.read_cv("../../etc/passwd")

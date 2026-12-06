@@ -91,20 +91,44 @@ def _normalise(skill: str) -> str:
     return SKILL_ALIASES.get(s, s)
 
 
+def _variants(text: str) -> list[str]:
+    """One skill written several ways: as written, with its alias, and without a plural 's'.
+
+    "RAG" -> ["rag", "retrieval augmented generation"];  "LLMs" -> ["llms", "llm", "large language models"]
+    """
+    raw = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9+#/.\- ]", " ", re.sub(r"\(.*?\)", "", text.lower()))).strip(" .-")
+    out = [raw, _normalise(text)]
+    if raw.endswith("s") and len(raw) > 3:
+        out += [raw[:-1], SKILL_ALIASES.get(raw[:-1], raw[:-1])]
+    return [v for v in dict.fromkeys(out) if v]
+
+
+def _parts(skill: str) -> list[str]:
+    """Split combined skills: "AI/ML" -> ai/ml, ai, ml, artificial intelligence, machine learning ..."""
+    pieces = [skill, *[p for p in re.split(r"\s*(?:/|,|\bor\b|\band\b|&)\s*", skill) if p.strip()]]
+    return list(dict.fromkeys(v for p in pieces for v in _variants(p)))
+
+
+def _one_match(r: str, c: str) -> bool:
+    if r == c:
+        return True
+    # "python" matches "python programming"; "docker" matches "docker compose"
+    if re.search(rf"\b{re.escape(r)}\b", c) or re.search(rf"\b{re.escape(c)}\b", r):
+        return True
+    return SequenceMatcher(None, r, c).ratio() >= 0.85  # small typos / plurals
+
+
 def _matches(required: str, candidate_skills: list[str]) -> str | None:
-    """Return the candidate skill that matches `required`, or None."""
-    r = _normalise(required)
+    """Return the candidate skill that matches `required`, or None.
+
+    Combined skills are split, so "AI/ML" is matched by "Machine Learning" and
+    "LangChain/LangGraph" by "LangChain".
+    """
+    req_parts = _parts(required)
     for original in candidate_skills:
-        c = _normalise(original)
-        if not c:
-            continue
-        if r == c:
-            return original
-        # "python" matches "python programming"; "docker" matches "docker compose"
-        if re.search(rf"\b{re.escape(r)}\b", c) or re.search(rf"\b{re.escape(c)}\b", r):
-            return original
-        if SequenceMatcher(None, r, c).ratio() >= 0.85:  # small typos / plurals
-            return original
+        for c in _parts(original):
+            if any(_one_match(r, c) for r in req_parts):
+                return original
     return None
 
 
