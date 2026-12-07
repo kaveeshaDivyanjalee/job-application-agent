@@ -24,6 +24,22 @@ It runs on free tools only: a local model through Ollama, or the free Gemini tie
 
 Screenshots use the made-up sample CV (`data/cv/sample_cv.md`, "Alex Fernando") and a scripted test model, so the same flagged claims appear every time.
 
+## Tracing with Langfuse
+
+Every run is traced in [Langfuse](https://langfuse.com) Cloud (free Hobby plan). Each LangGraph node,
+Gemini call and MCP tool call shows up with its input, output, time and tokens.
+
+![Langfuse trace: the draft_letter node and the Gemini call inside it, with the prompt](docs/screenshots/8-langfuse-trace.png)
+
+The agent pauses for human review, so one application becomes several traces (start, each Revise, Approve).
+They share one session id, so Langfuse groups them into one session:
+
+![Langfuse session: five traces of one application](docs/screenshots/9-langfuse-session.png)
+
+In this example run, the fact check flagged a different unsupported claim in each of the first three drafts,
+and the fourth draft passed. The cost Langfuse shows is its estimate at Gemini's list price; the free tier
+was not charged.
+
 ## What makes it interesting
 
 | Feature | How it works |
@@ -39,7 +55,7 @@ Screenshots use the made-up sample CV (`data/cv/sample_cv.md`, "Alex Fernando") 
 | PDF downloads | approved cover letter and skill report as PDF (fpdf2); the letter can only be downloaded after approval |
 | Privacy for a public demo | `PUBLIC_DEMO=1`: visitors see the sample CV and only their own uploads, which are private and deleted after 60 minutes; nothing is saved on the server |
 | Admin dashboard | `/admin`, protected by a token: runs per day, approval rate, common skill gaps, time per step, full step log per run (SQLite) |
-| Tracing | step log for every run, plus optional Langfuse traces |
+| Tracing | Langfuse Cloud (free Hobby plan): every node, Gemini call and MCP tool call with inputs, outputs and timings, grouped by session; plus a built-in step log for every run |
 | Tests | 19 offline pytest tests with a fake LLM and the real MCP servers (agent, MCP tools, API, privacy, PDFs) |
 
 ## Architecture
@@ -119,7 +135,7 @@ npm run dev
 | `PUBLIC_DEMO` | `1` for a public website: sample CV + private, temporary uploads, Admin link hidden, nothing saved on the server |
 | `RUNS_PER_HOUR`, `RUNS_PER_DAY` | optional usage limits for a public demo (`0` = no limit) |
 | `SIMULATE_SEARCH_FAILURE` | `1` = force the web search to fail, to demo the fallback links |
-| `LANGFUSE_*` | optional tracing |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Langfuse tracing (free Hobby plan at cloud.langfuse.com). Leave them empty on a public demo, so visitors' CVs are never sent to Langfuse |
 
 Your real CVs go in `data/cv/`. That folder is in `.gitignore`, except the sample CV.
 
@@ -178,7 +194,7 @@ fact-checking it. Skill matching is plain Python (no AI), so the match score is 
 | tenacity | 9.1 | Timeouts and retries with back-off for tool calls |
 | ddgs (DuckDuckGo search) | 9.16 | Free web search for learning resources, no API key |
 | pypdf | 7.x | Reads PDF CVs |
-| Langfuse | 5.3 | Optional tracing of every LLM call and step |
+| Langfuse | 5.3 | Tracing of every node, LLM call and MCP tool call (Langfuse Cloud, free Hobby plan) |
 | python-dotenv | 1.x | Loads settings from `.env` |
 
 **Backend**
