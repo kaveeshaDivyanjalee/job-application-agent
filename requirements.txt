@@ -27,10 +27,6 @@ uvicorn[standard]>=0.38
 python-multipart>=0.0.20
 fpdf2>=2.8              # PDF downloads (cover letter and skill report)
 
-# Old UI (still works)
-streamlit>=1.67
-pandas>=2.2
-
 # Tests
 pytest>=8
 pytest-asyncio>=1.0

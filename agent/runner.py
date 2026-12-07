@@ -1,4 +1,4 @@
-"""Small helper used by both the CLI and the Streamlit UI.
+"""Small helper used by the terminal app (app_cli.py).
 
     runner = await AgentRunner.create()
     result = await runner.start(job_text, cv_filename)   # runs until the human-review pause

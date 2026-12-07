@@ -9,7 +9,7 @@ An AI agent that helps you apply for a job **honestly**. Paste a job advert and 
 5. **fact-checks every claim** in the letter against your CV,
 6. waits for **you** to approve, revise or reject it. Nothing is saved before you approve.
 
-Built with **LangGraph**, **two custom MCP servers**, a **FastAPI** backend and a **Next.js** frontend.
+Built with **LangGraph** and **LangChain**, **two custom MCP servers**, a **FastAPI** backend and a **Next.js** frontend.
 It runs on free tools only: a local model through Ollama, or the free Gemini tier.
 
 ![Review screen: two claims that are not in the CV are marked in the letter](docs/screenshots/3-review-fact-check.png)
@@ -108,9 +108,6 @@ npm run dev
 - Admin dashboard: http://localhost:3001/admin (set `ADMIN_TOKEN` in `.env` first)
 - API docs: http://localhost:8000/docs
 
-Also available: a terminal app (`python app_cli.py --job data/jobs/sample_job.txt`) and the
-first Streamlit version (`streamlit run app_streamlit.py`).
-
 ## Settings (`.env`)
 
 | Setting | What it does |
@@ -145,6 +142,6 @@ tests/              agent, MCP server and API tests
 ```
 
 ## Tech stack
-LangGraph · Model Context Protocol (MCP) · langchain-mcp-adapters · Ollama (Qwen 2.5) · Gemini ·
+LangGraph · LangChain (core) · Model Context Protocol (MCP) · langchain-mcp-adapters · Ollama (Qwen 2.5) · Gemini ·
 Pydantic v2 · tenacity · Langfuse · FastAPI · Server-Sent Events · SQLite · fpdf2 ·
 Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · pytest
