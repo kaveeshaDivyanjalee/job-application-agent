@@ -15,15 +15,15 @@ FAKE_JOB = JobRequirements(
     key_responsibilities=["Build AI agents", "Deploy with Docker"],
 )
 FAKE_PROFILE = CandidateProfile(
-    full_name="Kaveesha",
+    full_name="Alex Fernando",
     skills=["Python", "SQL", "LangChain", "Git", "REST APIs", "n8n"],
-    experience_highlights=["Built n8n AI agents at SLT"],
-    projects=["Flood disaster response research"],
+    experience_highlights=["Built a LangChain assistant at BrightPath Analytics"],
+    projects=["Document Q&A chatbot (RAG)"],
 )
 # What the fake fact-checker reports for the FIRST draft only
 FAKE_CLAIM = UnsupportedClaim(
-    quote="I used Python at SLT",
-    reason="The CV does not say Python was used at SLT.",
+    quote="I used Docker at BrightPath",
+    reason="The CV does not mention Docker.",
 )
 
 
@@ -57,6 +57,6 @@ class FakeLLM:
     async def ainvoke(self, messages, *args, **kwargs):
         self.letter_calls += 1
         self.letter_prompts.append(str(messages[-1].content))
-        text = f"Dear Hiring Manager,\nThis is draft number {self.letter_calls}.\nKaveesha"
+        text = f"Dear Hiring Manager,\nThis is draft number {self.letter_calls}.\nAlex Fernando"
         # Return content blocks like Gemini does, so the test proves we extract plain text
         return AIMessage(content=[{"type": "text", "text": text, "extras": {"signature": "abc123"}}])

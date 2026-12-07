@@ -1,21 +1,27 @@
-# Kaveesha Divyanjalee
-Final-year BSc (Hons) in Information Technology, specialising in Data Science — SLIIT, Sri Lanka
-GitHub: github.com/kaveeshaDivyanjalee
+# Alex Fernando
+Junior AI / Data Engineer · BSc (Hons) in Computer Science (2026)
+Email: alex.fernando@example.com · GitHub: github.com/alex-fernando-demo
+
+> This is a made-up sample CV for trying the Job Application Agent. Alex is not a real person.
 
 ## Skills
-- Languages: Python, SQL, R
+- Languages: Python, SQL, JavaScript
 - Machine learning: scikit-learn, Pandas, NumPy, TensorFlow
-- AI / LLM: LangChain, prompt engineering, n8n AI agents, RAG basics
-- Data: data visualisation, Power BI, statistical modelling
-- Tools: Git, GitHub, Jupyter, VS Code, REST APIs
+- AI / LLM: LangChain, prompt engineering, RAG basics, OpenAI and Gemini APIs
+- Data: data visualisation, Power BI, data cleaning
+- Tools: Git, GitHub, Jupyter, VS Code, REST APIs, Postman
 
 ## Experience
-**AI Engineer Intern — SLT Digital Lab** (Mar 2026 – Sep 2026)
-- Built n8n AI agents that automate back-office support tickets for a telecom company.
-- Connected LLM agents to internal APIs and databases using REST.
-- Wrote prompts and tested agent workflows with real support cases.
+**Data and AI Intern, BrightPath Analytics** (Jun 2025 – Dec 2025)
+- Built a LangChain assistant that answers staff questions from internal sales reports.
+- Connected LLM features to the company's internal REST APIs and a PostgreSQL database.
+- Cleaned and analysed sales data with Python and SQL, and built weekly Power BI dashboards.
 
 ## Projects
-- **Satellite-based flood disaster response (final-year research):** agricultural and livelihood
-  impact assessment from satellite data, using Python and machine learning.
-- **Statistical modelling group project:** regression and time-series models in R.
+- **Document Q&A chatbot (RAG):** answers questions about university handbooks using LangChain,
+  embeddings and a small vector index. Includes a simple evaluation set of 50 questions.
+- **Retail sales dashboard:** machine learning model (scikit-learn) that forecasts weekly sales,
+  shown in an interactive Power BI report.
+
+## Education
+BSc (Hons) in Computer Science, final-year project on LLM chatbots for student support (2026)

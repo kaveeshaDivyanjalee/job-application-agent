@@ -326,6 +326,8 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
     async def save_outputs(state: AgentState) -> dict:
         """Runs ONLY after human approval: the 'important action'."""
         t = time.perf_counter()
+        if not settings.save_files:  # public website: the user downloads PDFs instead
+            return {"saved_files": [], "steps": [step("save_outputs", t, detail="approved; offered as PDF download")]}
         name = f"cover_letter_{state['job']['company']}"
         saved = []
         try:
@@ -340,6 +342,8 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
 
     async def save_report_only(state: AgentState) -> dict:
         t = time.perf_counter()
+        if not settings.save_files:
+            return {"saved_files": [], "steps": [step("save_report_only", t, detail="letter rejected; report offered as PDF")]}
         try:
             path = await call_tool_with_retry(
                 tools["save_report"], {"filename": f"report_{state['job']['company']}", "content": build_report(state)})

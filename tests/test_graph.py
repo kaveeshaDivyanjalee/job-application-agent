@@ -83,14 +83,14 @@ async def test_fact_check_flags_claims_and_revise_fixes_them():
     assert names.index("draft_letter") < names.index("fact_check")
     req = result.review_request
     assert req["fact_checked"] is True
-    assert [c["quote"] for c in req["unsupported_claims"]] == ["I used Python at SLT"]
+    assert [c["quote"] for c in req["unsupported_claims"]] == ["I used Docker at BrightPath"]
 
     # The writer is told today's date, so it knows which roles have already ended
     assert "TODAY'S DATE" in llm.letter_prompts[0]
 
     # 2. "Revise" with no typed feedback still sends the flagged claim to the writer
     result = await runner.resume({"action": "revise", "feedback": ""})
-    assert "I used Python at SLT" in llm.letter_prompts[-1]
+    assert "I used Docker at BrightPath" in llm.letter_prompts[-1]
     assert "Remove or correct" in llm.letter_prompts[-1]
 
     # 3. The new draft is checked again and is clean
@@ -128,7 +128,7 @@ async def test_revise_edits_the_draft_and_remembers_old_claims():
     # Revision 2: draft 2 was clean, but the claim fixed in round 1 is still forbidden
     await runner.resume({"action": "revise", "feedback": "shorter"})
     assert "removed from earlier drafts" in llm.letter_prompts[-1]
-    assert "I used Python at SLT" in llm.letter_prompts[-1]
+    assert "I used Docker at BrightPath" in llm.letter_prompts[-1]
 
 
 async def test_revision_limit_keeps_the_letter_for_approval(tmp_path):

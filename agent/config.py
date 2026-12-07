@@ -34,6 +34,11 @@ class Settings:
     # Check the letter against the CV before human review (1 extra LLM call)
     fact_check_enabled: bool = os.getenv("FACT_CHECK", "1") != "0"
 
+    # Public website mode: visitors' CVs stay private and nothing is written to the server's disk.
+    public_demo: bool = os.getenv("PUBLIC_DEMO", "0") == "1"
+    # Save approved letters/reports to output/ (on by default on your PC, off in public mode).
+    save_files: bool = os.getenv("SAVE_FILES", "0" if os.getenv("PUBLIC_DEMO", "0") == "1" else "1") != "0"
+
     # ---- Tracing (Langfuse) ---------------------------------------------
     langfuse_enabled: bool = field(
         default_factory=lambda: bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))

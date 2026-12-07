@@ -80,6 +80,9 @@ A claim is UNSUPPORTED when:
 - it calls a role "current" or uses the present tense for it when the CV's end date for that
   role is before TODAY'S DATE.
 NOT claims, so never flag them:
+- a skill or tool that appears ANYWHERE in the CV (skills list, experience or projects), when the
+  letter only says the candidate has it, knows it or has worked with it. Only flag it if the
+  letter ties it to a specific job or project that the CV does not tie it to,
 - statements about the company or the job, polite phrases, enthusiasm, the closing,
 - saying the candidate is "learning" or "currently learning" a skill.
 Quote the letter's exact words. Return an empty list if every claim is supported."""

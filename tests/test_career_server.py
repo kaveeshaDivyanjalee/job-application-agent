@@ -68,7 +68,7 @@ def test_read_cv_blocks_path_traversal():
 
 
 def test_read_cv_reads_sample():
-    assert "SLT" in cs.read_cv("sample_cv.md")
+    assert "BrightPath" in cs.read_cv("sample_cv.md")
 
 
 async def test_tools_work_through_real_mcp_protocol():

@@ -34,4 +34,9 @@ def get_llm(temperature: float = 0.0) -> BaseChatModel:
 
         return ChatGroq(model=settings.groq_model, temperature=temperature)
 
-    raise ValueError(f"Unknown LLM_PROVIDER '{provider}'. Use ollama, gemini or groq.")
+    if provider == "demo":  # offline keyword demo, no API key (see agent/demo_llm.py)
+        from agent.demo_llm import DemoLLM
+
+        return DemoLLM()
+
+    raise ValueError(f"Unknown LLM_PROVIDER '{provider}'. Use ollama, gemini, groq or demo.")

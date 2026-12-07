@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Design tokens. One place to change the look of the whole app. */
+@theme {
+  --color-paper: #eceff2;      /* page background: cool grey paper */
+  --color-sheet: #ffffff;      /* the letter sheet and panels */
+  --color-ink: #15212b;        /* main text */
+  --color-muted: #5a6672;      /* secondary text */
+  --color-line: #d3d9df;       /* borders and dividers */
+  --color-pen: #1f4fd8;        /* fountain-pen blue: main actions, focus */
+  --color-pen-dark: #173ca6;
+  --color-ok: #0f7b5f;         /* matched skills, passed checks */
+  --color-ok-soft: #e1f2ec;
+  --color-flag: #9a5b06;       /* flagged claims */
+  --color-flag-soft: #fff1cf;
+  --color-bad: #b42318;        /* errors */
+  --color-bad-soft: #fde7e4;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-letter: var(--font-geist-serif), Charter, "Iowan Old Style", Georgia, serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-pen);
+  outline-offset: 2px;
+}
+
+/* Proofreader's mark for a flagged claim */
+.proof-mark {
+  background: var(--color-flag-soft);
+  text-decoration: underline wavy var(--color-flag);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  border-radius: 2px;
+}
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.sheet-in { animation: sheet-in 320ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
