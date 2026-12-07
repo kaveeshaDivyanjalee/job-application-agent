@@ -121,6 +121,29 @@ export const api = {
     request<{ ok: boolean; after: number }>(`/api/runs/${id}/decision`, json(body)),
 };
 
+/**
+ * Wait for the API to answer. The free hosting plan puts the server to sleep when nobody uses it,
+ * and waking it takes about a minute. `onSlow` runs if the first answer takes longer than 2.5 s.
+ */
+export async function wakeServer(onSlow: () => void, maxMs = 150_000): Promise<Config> {
+  const started = Date.now();
+  const slowTimer = setTimeout(onSlow, 2500);
+  try {
+    for (;;) {
+      try {
+        return await api.config();
+      } catch (e) {
+        const retryable = e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
+        if (!retryable || Date.now() - started > maxMs) throw e;
+        onSlow();
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+    }
+  } finally {
+    clearTimeout(slowTimer);
+  }
+}
+
 export const letterPdfUrl = (id: string) => `${API_BASE}/api/runs/${id}/letter.pdf`;
 export const reportPdfUrl = (id: string) => `${API_BASE}/api/runs/${id}/report.pdf`;
 

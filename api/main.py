@@ -80,7 +80,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Job Application Agent API", version="1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3001").split(",")],
+    # comma-separated; a trailing "/" (easy to paste by mistake) is removed
+    allow_origins=[o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "http://localhost:3001").split(",") if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )

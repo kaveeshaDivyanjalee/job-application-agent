@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   api,
   ApiError,
   listenToRun,
+  wakeServer,
   type Config,
   type CvFile,
   type Gaps,
@@ -29,6 +30,7 @@ export function ApplyApp() {
   const [config, setConfig] = useState<Config | null>(null);
   const [cvs, setCvs] = useState<CvFile[]>([]);
   const [bootError, setBootError] = useState("");
+  const [waking, setWaking] = useState(false);
 
   const [phase, setPhase] = useState<Phase>("start");
   const [runId, setRunId] = useState<string | null>(null);
@@ -120,10 +122,12 @@ export function ApplyApp() {
   useEffect(() => {
     (async () => {
       try {
-        const [c, list] = await Promise.all([api.config(), api.cvs()]);
+        const c = await wakeServer(() => setWaking(true));
         setConfig(c);
-        setCvs(list);
+        setCvs(await api.cvs());
+        setWaking(false);
       } catch (e) {
+        setWaking(false);
         setBootError(e instanceof ApiError ? e.message : "Could not reach the API.");
         return;
       }
@@ -192,6 +196,18 @@ export function ApplyApp() {
             <p className="font-medium">The app can&apos;t reach the agent.</p>
             <p className="mt-1">{bootError}</p>
           </Notice>
+        )}
+
+        {waking && (
+          <div className="mb-6">
+            <Notice tone="info" icon={<Loader2 className="size-4 animate-spin text-pen" />}>
+              <p className="font-medium text-ink">Starting the server…</p>
+              <p className="mt-1">
+                This free demo sleeps when nobody is using it, so waking up can take up to a minute. You can
+                paste a job advert while you wait.
+              </p>
+            </Notice>
+          </div>
         )}
 
         {!bootError && phase === "start" && (

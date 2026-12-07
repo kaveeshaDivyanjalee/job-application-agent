@@ -124,6 +124,31 @@ npm run dev
 - Admin dashboard: http://localhost:3001/admin (set `ADMIN_TOKEN` in `.env` first)
 - API docs: http://localhost:8000/docs
 
+## Deploy for free (Vercel + Render)
+
+| Part | Host | Why |
+|---|---|---|
+| Website (`web/`) | Vercel, Hobby plan | Static Next.js pages, always awake |
+| Backend (`api/`, agent, MCP servers) | Render, free web service | A normal long-running Python server: keeps runs in memory between review clicks, streams live steps, starts the MCP servers |
+
+**1. Backend on Render**
+1. Push the repo to GitHub, sign in to [Render](https://render.com) with GitHub.
+2. **New → Blueprint** → choose the repo. Render reads `render.yaml`.
+3. Fill in `GOOGLE_API_KEY` (free Gemini key) and leave `CORS_ORIGINS` for step 3.
+4. When it is live, open `https://<your-service>.onrender.com/api/health`. It should answer `{"ok": true}`.
+
+**2. Website on Vercel**
+1. Sign in to [Vercel](https://vercel.com) with GitHub → **Add New → Project** → import the repo.
+2. Set **Root Directory** to `web`.
+3. Add the environment variable `NEXT_PUBLIC_API_URL` = your Render address (no `/` at the end). Deploy.
+
+**3. Connect them**: in Render → **Environment**, set `CORS_ORIGINS` to your Vercel address, then save (Render restarts).
+
+Notes about the free plans:
+- The Render service sleeps after 15 minutes without visitors and takes about a minute to wake. The website shows "Starting the server…" and retries by itself.
+- Render's disk is temporary, so the admin dashboard history starts again after the server sleeps or redeploys.
+- The hosted demo runs with `PUBLIC_DEMO=1` and no Langfuse keys, so visitors' CVs stay private and are not sent to a tracing service.
+
 ## Settings (`.env`)
 
 | Setting | What it does |

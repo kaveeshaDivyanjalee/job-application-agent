@@ -33,7 +33,7 @@ export function Header({ config, area = "apply" }: { config: Config | null; area
             </span>
           )}
           {area === "apply" ? (
-            config?.public_demo ? null : (
+            !config || config.public_demo ? null : (
             <Link href="/admin" className="rounded-md px-3 py-1.5 text-muted hover:bg-ink/5 hover:text-ink">
               Admin
             </Link>

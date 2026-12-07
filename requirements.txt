@@ -6,8 +6,9 @@ langchain-mcp-adapters>=0.3
 # MCP (official Python SDK, includes FastMCP)
 mcp[cli]>=1.30
 
-# Local LLM (default). Optional free-tier providers: langchain-google-genai, langchain-groq
+# Models: local Ollama (default) and Gemini free tier (used by the hosted demo). Optional: langchain-groq
 langchain-ollama>=1.1
+langchain-google-genai>=4.0
 
 # Tools used by our MCP servers
 pypdf>=7.0

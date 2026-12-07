@@ -82,7 +82,9 @@ export function StartForm({
           <h2 className="text-[15px] font-semibold">1. Choose your CV</h2>
           <fieldset className="mt-3 space-y-2">
             <legend className="sr-only">CV file</legend>
-            {cvs.length === 0 && <p className="text-sm text-muted">No CVs yet. Upload one below.</p>}
+            {cvs.length === 0 && (
+              <p className="text-sm text-muted">{config ? "No CVs yet. Upload one below." : "Loading CVs…"}</p>
+            )}
             {cvs.map((c) => (
               <label
                 key={c.name}
@@ -114,7 +116,13 @@ export function StartForm({
             id="cv-upload"
             onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
           />
-          <Button variant="quiet" className="mt-3 -ml-2" busy={busy === "upload"} onClick={() => fileInput.current?.click()}>
+          <Button
+            variant="quiet"
+            className="mt-3 -ml-2"
+            busy={busy === "upload"}
+            disabled={!config}
+            onClick={() => fileInput.current?.click()}
+          >
             {busy !== "upload" && <Upload className="size-4" aria-hidden />}
             Upload your CV (PDF, Markdown or text, up to 5 MB)
           </Button>
@@ -133,7 +141,7 @@ export function StartForm({
           <h2 className="text-[15px] font-semibold">
             <label htmlFor="job-text">2. Paste the job advert</label>
           </h2>
-          <Button variant="quiet" className="-mr-2" busy={busy === "sample"} onClick={useSample}>
+          <Button variant="quiet" className="-mr-2" busy={busy === "sample"} disabled={!config} onClick={useSample}>
             {busy !== "sample" && <Wand2 className="size-4" aria-hidden />}
             Try a sample advert
           </Button>
