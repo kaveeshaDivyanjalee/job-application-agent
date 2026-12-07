@@ -13,10 +13,11 @@ Runs **100% free and local**: open-source LLM via Ollama, free web search, self-
 | Custom MCP servers | `career-tools` (read CV, compare skills, save files) and `learning-search` (free web search), built with the official MCP Python SDK |
 | Structured outputs | Pydantic models + `with_structured_output`, with one self-correction retry |
 | Error handling | per-tool timeout + 3 retries with exponential back-off (tenacity), node-level `RetryPolicy`, fallback learning links, safe error route |
+| Grounding check | `fact_check` step: the LLM compares the draft with the CV and flags unsupported claims before you see it; "Revise" fixes them automatically |
 | Human-in-the-loop | `interrupt()` + checkpointer: approve / revise with feedback / reject |
 | Tracing | built-in step log (JSON) + full Langfuse traces |
 | Security | path-traversal protection, file-type allow-list, CV stays on your machine |
-| Tests | 7 pytest tests, offline, with a fake LLM and the real MCP servers |
+| Tests | 11 pytest tests, offline, with a fake LLM and the real MCP servers |
 
 ## Architecture
 ```mermaid
@@ -30,7 +31,8 @@ graph TD
   G -->|ok| F[find_resources · MCP search + fallback]
   G -->|error| E
   F --> D[draft_letter · LLM]
-  D --> H{human_review · interrupt}
+  D --> FC[fact_check · LLM vs CV]
+  FC --> H{human_review · interrupt}
   H -->|revise| D
   H -->|approve| SV[save_outputs · MCP]
   H -->|reject| SR[save_report_only · MCP]
@@ -60,7 +62,7 @@ Demo the fallback: set `SIMULATE_SEARCH_FAILURE=1` in `.env` and run again.
 ```
 mcp_servers/career_server.py           custom MCP server: CV, skill comparison, saving
 mcp_servers/learning_search_server.py  custom MCP server: free web search
-agent/graph.py      LangGraph nodes, routing, human-in-the-loop
+agent/graph.py      LangGraph nodes, routing, fact check, human-in-the-loop
 agent/schemas.py    Pydantic data contracts
 agent/mcp_tools.py  MCP client + timeout/retry wrapper
 agent/fallbacks.py  fallback learning links

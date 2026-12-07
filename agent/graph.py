@@ -16,6 +16,8 @@ The LangGraph agent
       |                                          |
     draft_letter  <──────────┐                   |
       |                      | revise            |
+    fact_check  (LLM checks the letter against the CV)
+      |                      |                   |
     human_review ─(interrupt: waits for you)     |
       |   approve       \  reject                |
     save_outputs     save_report_only        handle_error
@@ -31,6 +33,7 @@ models, cheaper, easier to test and easier to trace.
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 import operator
 import time
 from typing import Annotated, Any, TypedDict
@@ -49,6 +52,7 @@ from agent.fallbacks import fallback_resources
 from agent.mcp_tools import ToolCallError, call_tool_with_retry
 from agent.schemas import (
     CandidateProfile,
+    FactCheck,
     GapReport,
     JobRequirements,
     LearningResource,
@@ -72,6 +76,8 @@ class AgentState(TypedDict, total=False):
     gaps: dict
     resources: list[dict]
     cover_letter: str
+    fact_check_result: dict   # {"checked": bool, "claims": [{"quote", "reason"}]}
+    flagged_history: list[dict]  # every claim flagged so far, so old mistakes are not repeated
     review_action: str
     review_feedback: str
     revision_count: int
@@ -184,6 +190,7 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
                 "required_skills": job["must_have_skills"],
                 "nice_to_have_skills": job["nice_to_have_skills"],
                 "candidate_skills": profile["skills"],
+                "cv_text": state.get("cv_text", ""),  # second chance for skills the LLM left out
             })
             gaps = GapReport.model_validate(raw)
         except (ToolCallError, ValidationError) as exc:
@@ -231,7 +238,9 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
             matched=", ".join(m["required"] for m in gaps["matched"]) or "none",
             gaps=", ".join(gaps["missing_must_have"][:2]) or "none",
             feedback_block=feedback_block,
+            task=prompts.TASK_EDIT if feedback else prompts.TASK_WRITE,
             cv_text=state.get("cv_text", "")[:4000],
+            today=date.today().isoformat(),  # so the writer knows which roles have ended
         )
         msg = await writer_llm.ainvoke([SystemMessage(prompts.DRAFT_LETTER_SYSTEM), HumanMessage(user)])
         # .text joins only the text parts. Gemini and newer models return a list of
@@ -240,6 +249,31 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
         label = "revision" if feedback else "first draft"
         return {"cover_letter": letter.strip(), "review_feedback": "",
                 "steps": [step("draft_letter", t, detail=f"{label}, {len(letter.split())} words")]}
+
+    async def fact_check(state: AgentState) -> dict:
+        """GROUNDING CHECK: ask the LLM which claims in the letter the CV does not support.
+
+        It never blocks the run. If the check itself fails, the human still gets
+        the draft, with a note that it was not checked.
+        """
+        t = time.perf_counter()
+        if not settings.fact_check_enabled:
+            return {"fact_check_result": {"checked": False, "claims": []},
+                    "steps": [step("fact_check", t, "ok", "skipped (FACT_CHECK=0)")]}
+        try:
+            result = await ask_structured(
+                llm, FactCheck, prompts.FACT_CHECK_SYSTEM,
+                prompts.FACT_CHECK_USER.format(cv_text=state.get("cv_text", "")[:4000],
+                                               letter=state["cover_letter"],
+                                               today=date.today().isoformat()),
+            )
+        except Exception as exc:  # noqa: BLE001 - a failed check must not stop the agent
+            return {"fact_check_result": {"checked": False, "claims": []},
+                    "steps": [step("fact_check", t, "fallback", f"check failed, letter not verified: {exc}")]}
+        claims = [c.model_dump() for c in result.unsupported_claims]
+        detail = f"{len(claims)} unsupported claim(s)" if claims else "all claims supported by the CV"
+        return {"fact_check_result": {"checked": True, "claims": claims},
+                "steps": [step("fact_check", t, "ok", detail)]}
 
     def human_review(state: AgentState) -> dict:
         """HUMAN-IN-THE-LOOP. `interrupt()` pauses the graph and saves its state.
@@ -254,6 +288,8 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
         answer = interrupt({
             "question": "Approve this cover letter before it is saved?",
             "cover_letter": state["cover_letter"],
+            "unsupported_claims": state.get("fact_check_result", {}).get("claims", []),
+            "fact_checked": state.get("fact_check_result", {}).get("checked", False),
             "match_score": state["gaps"]["match_score"],
             "revision": revisions,
             "revisions_left": settings.max_revisions - revisions,
@@ -262,15 +298,29 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
         decision = ReviewDecision.model_validate(answer)
 
         if decision.action == "revise" and revisions >= settings.max_revisions:
-            return {"review_action": "reject",
-                    "steps": [step("human_review", t, "error", "revision limit reached -> not saved")]}
+            # Never throw the letter away: show the same draft again so the user
+            # can still edit it, approve it or reject it.
+            return {"review_action": "limit",
+                    "steps": [step("human_review", t, "error",
+                                   "revision limit reached: edit the letter yourself, then approve or reject")]}
         update: dict[str, Any] = {"review_action": decision.action,
                                   "steps": [step("human_review", t, detail=f"human chose '{decision.action}'")]}
         if decision.action == "approve" and decision.edited_letter:
             update["cover_letter"] = decision.edited_letter.strip()
         if decision.action == "revise":
-            update["review_feedback"] = decision.feedback or "Make it more specific and concise."
+            claims = state.get("fact_check_result", {}).get("claims", [])
+            history = state.get("flagged_history", [])
+            parts = [decision.feedback.strip()] if decision.feedback.strip() else []
+            if claims:  # the fact-check results are sent to the writer automatically
+                parts.append(prompts.FACT_CHECK_FEEDBACK.format(
+                    claims="\n".join(f"- \"{c['quote']}\" ({c['reason']})" for c in claims)))
+            if history:  # claims fixed in earlier rounds must not come back
+                parts.append(prompts.PAST_CLAIMS_FEEDBACK.format(
+                    claims="\n".join(f"- \"{c['quote']}\"" for c in history)))
+            update["review_feedback"] = "\n\n".join(parts) or "Make it more specific and concise."
             update["revision_count"] = revisions + 1
+            seen = {c["quote"] for c in history}
+            update["flagged_history"] = history + [c for c in claims if c["quote"] not in seen]
         return update
 
     async def save_outputs(state: AgentState) -> dict:
@@ -308,7 +358,8 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
         return route
 
     def after_review(state: AgentState) -> str:
-        return {"approve": "save_outputs", "revise": "draft_letter"}.get(state["review_action"], "save_report_only")
+        return {"approve": "save_outputs", "revise": "draft_letter",
+                "limit": "human_review"}.get(state["review_action"], "save_report_only")
 
     # ---------------- wiring ----------------
     g = StateGraph(AgentState)
@@ -318,6 +369,7 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
     g.add_node("analyze_gaps", analyze_gaps)
     g.add_node("find_resources", find_resources)
     g.add_node("draft_letter", draft_letter, retry_policy=LLM_RETRY)
+    g.add_node("fact_check", fact_check)
     g.add_node("human_review", human_review)
     g.add_node("save_outputs", save_outputs)
     g.add_node("save_report_only", save_report_only)
@@ -329,8 +381,10 @@ def build_graph(llm: BaseChatModel, tools: dict[str, BaseTool], checkpointer=Non
     g.add_edge("extract_profile", "analyze_gaps")
     g.add_conditional_edges("analyze_gaps", ok_or_error("find_resources"), ["find_resources", "handle_error"])
     g.add_edge("find_resources", "draft_letter")
-    g.add_edge("draft_letter", "human_review")
-    g.add_conditional_edges("human_review", after_review, ["save_outputs", "draft_letter", "save_report_only"])
+    g.add_edge("draft_letter", "fact_check")
+    g.add_edge("fact_check", "human_review")
+    g.add_conditional_edges("human_review", after_review,
+                            ["save_outputs", "draft_letter", "save_report_only", "human_review"])
     g.add_edge("save_outputs", END)
     g.add_edge("save_report_only", END)
     g.add_edge("handle_error", END)

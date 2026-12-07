@@ -34,6 +34,34 @@ def test_aliases_and_plurals_match_as_written():
     assert result["missing_must_have"] == ["PyTorch", "JSON"]
 
 
+def test_skills_missing_from_list_are_found_in_cv_text():
+    cv_text = cs.read_cv("sample_cv.md")
+    result = cs.compare_skills(
+        required_skills=["Machine Learning", "LLMs", "PyTorch", "Go"],
+        candidate_skills=["Python", "TensorFlow"],  # the LLM's list left out ML and LLMs
+        nice_to_have_skills=["NLP", "Deep Learning"],
+        cv_text=cv_text,
+    )
+    evidence = {m["required"]: m["evidence"] for m in result["matched"]}
+    assert evidence["Machine Learning"] == "mentioned in CV text"
+    assert evidence["LLMs"] == "mentioned in CV text"
+    assert result["missing_must_have"] == ["PyTorch", "Go"]  # really absent; "Go" is too short to search
+    assert result["missing_nice_to_have"] == ["NLP", "Deep Learning"]
+
+
+def test_full_names_hyphens_and_synonyms_match_the_cv():
+    # Gemini sometimes writes the advert's skills out in full, with hyphens, or as phrases
+    cv_text = cs.read_cv("sample_cv.md")
+    result = cs.compare_skills(
+        required_skills=["Large Language Models", "API Integration", "PyTorch"],
+        candidate_skills=["Python", "REST APIs"],
+        nice_to_have_skills=["Retrieval-Augmented Generation", "Supervised Learning"],
+        cv_text=cv_text,
+    )
+    assert result["missing_must_have"] == ["PyTorch"]
+    assert result["missing_nice_to_have"] == ["Supervised Learning"]
+
+
 def test_read_cv_blocks_path_traversal():
     with pytest.raises(ValueError, match="Access denied"):
         cs.read_cv("../../etc/passwd")

@@ -79,13 +79,26 @@ with col2:
 if result.waiting_for_human:
     req = result.review_request
     st.subheader(f"✋ Your approval is needed (revisions left: {req['revisions_left']})")
+    claims = req.get("unsupported_claims", [])
+    if claims:
+        lines = "\n".join(f"- **\"{c['quote']}\"**: {c['reason']}" for c in claims)
+        st.warning(f"⚠️ Fact check: {len(claims)} claim(s) not supported by your CV.\n\n{lines}\n\n"
+                   "Edit them below, or click **Revise**: the agent will fix them automatically.")
+    elif req.get("fact_checked"):
+        st.success("✔️ Fact check: every claim in the letter is supported by your CV.")
+    else:
+        st.info("ℹ️ The letter was not fact-checked. Read it carefully before approving.")
     edited = st.text_area("Cover letter draft (you can edit it directly)", req["cover_letter"], height=350)
     feedback = st.text_input("Feedback for a revision (optional)")
     a, b, c = st.columns(3)
     decision = None
     if a.button("✅ Approve & save"):
         decision = {"action": "approve", "edited_letter": edited if edited != req["cover_letter"] else None}
-    if b.button("🔁 Revise"):
+    no_revisions_left = req["revisions_left"] <= 0
+    if no_revisions_left:
+        st.info("No automatic revisions left. Edit the letter in the box above yourself, "
+                "then click **Approve & save** (your edited text is what gets saved), or **Reject**.")
+    if b.button("🔁 Revise", disabled=no_revisions_left):
         decision = {"action": "revise", "feedback": feedback}
     if c.button("❌ Reject"):
         decision = {"action": "reject"}

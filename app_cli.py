@@ -34,11 +34,25 @@ def ask_decision(request: dict) -> dict:
     print("=" * 70)
     print(request["cover_letter"])
     print("=" * 70)
+    claims = request.get("unsupported_claims", [])
+    if claims:
+        print(f"FACT CHECK: {len(claims)} claim(s) not supported by your CV:")
+        for c in claims:
+            print(f'  - "{c["quote"]}": {c["reason"]}')
+        print("Choose [r]evise and the agent will fix these automatically.")
+    elif request.get("fact_checked"):
+        print("FACT CHECK: every claim is supported by your CV.")
+    else:
+        print("FACT CHECK: not run. Read the letter carefully.")
+    print("=" * 70)
     while True:
-        choice = input("[a]pprove and save / [r]evise / [x] reject: ").strip().lower()
+        can_revise = request["revisions_left"] > 0
+        menu = "[a]pprove and save / [r]evise / [x] reject: " if can_revise else \
+            "No revisions left. [a]pprove and save / [x] reject: "
+        choice = input(menu).strip().lower()
         if choice in ("a", "approve"):
             return {"action": "approve"}
-        if choice in ("r", "revise"):
+        if choice in ("r", "revise") and can_revise:
             return {"action": "revise", "feedback": input("What should change? ")}
         if choice in ("x", "reject"):
             return {"action": "reject"}

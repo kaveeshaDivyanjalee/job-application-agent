@@ -31,6 +31,8 @@ class Settings:
     max_revisions: int = int(os.getenv("MAX_REVISIONS", "3"))
     tool_timeout_s: float = float(os.getenv("TOOL_TIMEOUT_S", "30"))
     tool_max_attempts: int = int(os.getenv("TOOL_MAX_ATTEMPTS", "3"))
+    # Check the letter against the CV before human review (1 extra LLM call)
+    fact_check_enabled: bool = os.getenv("FACT_CHECK", "1") != "0"
 
     # ---- Tracing (Langfuse) ---------------------------------------------
     langfuse_enabled: bool = field(

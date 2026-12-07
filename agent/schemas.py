@@ -89,6 +89,22 @@ class SkillResources(BaseModel):
     resources: list[LearningResource]
 
 
+class UnsupportedClaim(BaseModel):
+    """One sentence part of the letter that the CV does not back up."""
+
+    quote: str = Field(description="The exact words from the letter, at most 15 words")
+    reason: str = Field(description="One short sentence: what the CV actually says, or that it says nothing about this")
+
+
+class FactCheck(BaseModel):
+    """Result of checking the cover letter against the CV text."""
+
+    unsupported_claims: list[UnsupportedClaim] = Field(
+        default_factory=list,
+        description="Claims about the candidate that the CV does not support. Empty list if every claim is supported.",
+    )
+
+
 class ReviewDecision(BaseModel):
     """What the human sends back when the agent pauses for approval."""
 

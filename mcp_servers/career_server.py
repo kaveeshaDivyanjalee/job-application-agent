@@ -83,6 +83,19 @@ SKILL_ALIASES = {
 }
 
 
+# The other direction: full name -> short forms ("large language models" -> llm, llms)
+REVERSE_ALIASES: dict[str, list[str]] = {}
+for _short, _full in SKILL_ALIASES.items():
+    REVERSE_ALIASES.setdefault(_full, []).append(_short)
+
+# Different phrases for the same skill that aliases cannot catch
+SKILL_SYNONYMS = {
+    "api integration": ["apis", "rest apis", "api"],
+    "api integrations": ["apis", "rest apis", "api"],
+    "api development": ["apis", "rest apis", "api"],
+}
+
+
 def _normalise(skill: str) -> str:
     s = skill.lower().strip()
     s = re.sub(r"\(.*?\)", "", s)          # drop "(advanced)" etc.
@@ -97,9 +110,12 @@ def _variants(text: str) -> list[str]:
     "RAG" -> ["rag", "retrieval augmented generation"];  "LLMs" -> ["llms", "llm", "large language models"]
     """
     raw = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9+#/.\- ]", " ", re.sub(r"\(.*?\)", "", text.lower()))).strip(" .-")
-    out = [raw, _normalise(text)]
+    out = [raw, raw.replace("-", " "), _normalise(text), _normalise(raw.replace("-", " "))]
     if raw.endswith("s") and len(raw) > 3:
         out += [raw[:-1], SKILL_ALIASES.get(raw[:-1], raw[:-1])]
+    # full names also try their short forms, and known synonyms
+    for v in list(out):
+        out += REVERSE_ALIASES.get(v, []) + SKILL_SYNONYMS.get(v, [])
     return [v for v in dict.fromkeys(out) if v]
 
 
@@ -130,6 +146,20 @@ def _matches(required: str, candidate_skills: list[str]) -> str | None:
             if any(_one_match(r, c) for r in req_parts):
                 return original
     return None
+
+
+def _found_in_text(required: str, text: str) -> bool:
+    """Second chance: is the skill (or one of its other names) written in the CV text?
+
+    The LLM's skill list sometimes leaves out group names such as "Machine learning"
+    or "AI / LLM", so we also search the raw CV. Only names of 3+ characters are
+    searched, so short words like "go" or "c" cannot match by accident.
+    """
+    clean = " " + re.sub(r"[^a-z0-9+#./-]+", " ", text.lower()) + " "
+    for term in _parts(required):
+        if len(term) >= 3 and re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", clean):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -174,25 +204,37 @@ def compare_skills(
     required_skills: list[str],
     candidate_skills: list[str],
     nice_to_have_skills: list[str] | None = None,
+    cv_text: str = "",
 ) -> dict:
     """Compare job skills with the candidate's skills and find the gaps.
 
     Deterministic (rule-based) so the result is repeatable and testable.
+    Each job skill is matched first against the extracted skill list, then
+    (if cv_text is given) against the full CV text.
     Returns matched skills, missing must-have skills, missing nice-to-have
     skills and a weighted match score from 0 to 100.
     """
     nice_to_have_skills = nice_to_have_skills or []
 
+    def evidence(skill: str) -> str | None:
+        hit = _matches(skill, candidate_skills)
+        if hit:
+            return hit
+        if cv_text and _found_in_text(skill, cv_text):
+            return "mentioned in CV text"
+        return None
+
     matched, missing_must, missing_nice = [], [], []
     for skill in required_skills:
-        hit = _matches(skill, candidate_skills)
+        hit = evidence(skill)
         (matched.append({"required": skill, "evidence": hit}) if hit else missing_must.append(skill))
 
     nice_matched = 0
     for skill in nice_to_have_skills:
-        if _matches(skill, candidate_skills):
+        hit = evidence(skill)
+        if hit:
             nice_matched += 1
-            matched.append({"required": skill, "evidence": _matches(skill, candidate_skills)})
+            matched.append({"required": skill, "evidence": hit})
         else:
             missing_nice.append(skill)
 
