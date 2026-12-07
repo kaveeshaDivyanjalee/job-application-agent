@@ -141,7 +141,66 @@ web/src/components/ apply/ (start, progress, review, done) and admin/ (charts, r
 tests/              agent, MCP server and API tests
 ```
 
-## Tech stack
-LangGraph · LangChain (core) · Model Context Protocol (MCP) · langchain-mcp-adapters · Ollama (Qwen 2.5) · Gemini ·
-Pydantic v2 · tenacity · Langfuse · FastAPI · Server-Sent Events · SQLite · fpdf2 ·
-Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · pytest
+## AI models
+
+| Provider | Model | Cost | How to use it |
+|---|---|---|---|
+| Ollama (local, default) | `qwen2.5:7b` | Free, runs on your computer | `ollama pull qwen2.5:7b` |
+| Ollama (low-RAM laptop) | `llama3.2:3b` | Free | `ollama pull llama3.2:3b`, then `OLLAMA_MODEL=llama3.2:3b` |
+| Google Gemini (cloud) | `gemini-3.5-flash-lite` (used for the demo); default `gemini-2.5-flash` | Free tier | `pip install langchain-google-genai`, then `LLM_PROVIDER=gemini`, `GOOGLE_API_KEY`, `GEMINI_MODEL` |
+| Groq (cloud) | `llama-3.3-70b-versatile` | Free tier | `pip install langchain-groq`, then `LLM_PROVIDER=groq`, `GROQ_API_KEY` |
+| Demo (offline) | rule-based fake model | Free, no AI | `LLM_PROVIDER=demo` |
+
+The same model does every language task: reading the advert, understanding the CV, writing the letter and
+fact-checking it. Skill matching is plain Python (no AI), so the match score is repeatable.
+
+## Technologies used
+
+**AI agent**
+
+| Technology | Version | What it does here |
+|---|---|---|
+| LangGraph | 1.2 | The agent: steps, routing, human-review pause (`interrupt`), checkpointer, retry policies |
+| LangChain (core) | 1.9 | Model interface, chat messages, structured outputs, tools |
+| Model Context Protocol (MCP) Python SDK | 1.30 | The two custom MCP servers (FastMCP, stdio) |
+| langchain-mcp-adapters | 0.3 | Connects the agent to the MCP servers |
+| langchain-ollama / langchain-google-genai / langchain-groq | 1.2 / optional / optional | Connect to each model provider |
+| Pydantic | 2.14 | Data contracts and structured LLM outputs with validation |
+| tenacity | 9.1 | Timeouts and retries with back-off for tool calls |
+| ddgs (DuckDuckGo search) | 9.16 | Free web search for learning resources, no API key |
+| pypdf | 7.x | Reads PDF CVs |
+| Langfuse | 5.3 | Optional tracing of every LLM call and step |
+| python-dotenv | 1.x | Loads settings from `.env` |
+
+**Backend**
+
+| Technology | Version | What it does here |
+|---|---|---|
+| FastAPI | 0.165 | REST API: start runs, send decisions, upload CVs, download PDFs, admin |
+| Uvicorn | 0.55 | Runs the API server |
+| Server-Sent Events (SSE) | | Streams each agent step to the browser live |
+| SQLite | built into Python | Run history for the admin dashboard |
+| fpdf2 | 2.9 | Makes the cover letter and skill report PDFs |
+| python-multipart | 0.0.x | CV file uploads |
+
+**Frontend**
+
+| Technology | Version | What it does here |
+|---|---|---|
+| Next.js (App Router) | 16.5 | Web app: user flow at `/`, dashboard at `/admin` |
+| React | 19.3 | UI components |
+| TypeScript | 5 | Type-safe frontend code |
+| Tailwind CSS | 4.3 | Styling and design tokens |
+| lucide-react | 1.88 | Icons |
+| jsdiff (`diff`) | 9.0 | Word-by-word comparison between letter drafts |
+| Geist Sans + Geist Serif | 1.9 | Fonts (bundled, work offline) |
+| ESLint | 10 | Code checks |
+
+**Testing and tools**
+
+| Technology | What it does here |
+|---|---|
+| pytest + pytest-asyncio | 19 offline tests: agent graph, MCP tools, API, privacy, PDFs |
+| FastAPI TestClient (httpx) | Calls the real API in tests |
+| Fake LLM | Repeatable tests without a model or internet |
+| Python 3.12, Node.js 20+ | Runtimes |
