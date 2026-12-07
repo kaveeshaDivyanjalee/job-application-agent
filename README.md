@@ -143,13 +143,22 @@ tests/              agent, MCP server and API tests
 
 ## AI models
 
-| Provider | Model | Cost | How to use it |
-|---|---|---|---|
-| Ollama (local, default) | `qwen2.5:7b` | Free, runs on your computer | `ollama pull qwen2.5:7b` |
-| Ollama (low-RAM laptop) | `llama3.2:3b` | Free | `ollama pull llama3.2:3b`, then `OLLAMA_MODEL=llama3.2:3b` |
-| Google Gemini (cloud) | `gemini-3.5-flash-lite` (used for the demo); default `gemini-2.5-flash` | Free tier | `pip install langchain-google-genai`, then `LLM_PROVIDER=gemini`, `GOOGLE_API_KEY`, `GEMINI_MODEL` |
-| Groq (cloud) | `llama-3.3-70b-versatile` | Free tier | `pip install langchain-groq`, then `LLM_PROVIDER=groq`, `GROQ_API_KEY` |
-| Demo (offline) | rule-based fake model | Free, no AI | `LLM_PROVIDER=demo` |
+**Used in this project**
+
+| Provider | Model | Notes |
+|---|---|---|
+| Google Gemini (free tier) | `gemini-3.5-flash-lite` | Used for all demo runs. About 1 to 2 s per LLM step. Set `LLM_PROVIDER=gemini`, `GOOGLE_API_KEY` and `GEMINI_MODEL` (needs `pip install langchain-google-genai`) |
+| Ollama (local) | `qwen2.5:7b` | First full runs, on my laptop. About 45 to 85 s per LLM step. `ollama pull qwen2.5:7b` |
+
+**Also supported** (switch in `.env`, not tested by me)
+
+| Provider | Model | How to use it |
+|---|---|---|
+| Ollama (low-RAM laptop) | `llama3.2:3b` | `ollama pull llama3.2:3b`, then `OLLAMA_MODEL=llama3.2:3b` |
+| Groq (free tier) | `llama-3.3-70b-versatile` | `pip install langchain-groq`, then `LLM_PROVIDER=groq` and `GROQ_API_KEY` |
+| Demo (offline) | rule-based fake model, no AI | `LLM_PROVIDER=demo`, for trying the app without any model |
+
+Switching models is only a setting in `.env`, with no code change.
 
 The same model does every language task: reading the advert, understanding the CV, writing the letter and
 fact-checking it. Skill matching is plain Python (no AI), so the match score is repeatable.
