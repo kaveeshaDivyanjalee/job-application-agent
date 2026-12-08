@@ -42,3 +42,4 @@ next-env.d.ts
 
 # keep the example settings file
 !.env.example
+!.env.production
