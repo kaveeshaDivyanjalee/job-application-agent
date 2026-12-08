@@ -124,30 +124,33 @@ npm run dev
 - Admin dashboard: http://localhost:3001/admin (set `ADMIN_TOKEN` in `.env` first)
 - API docs: http://localhost:8000/docs
 
-## Deploy for free (Vercel + Render)
+## Deploy on Microsoft Azure (free with Azure for Students)
 
-| Part | Host | Why |
+| Part | Azure service | Plan |
 |---|---|---|
-| Website (`web/`) | Vercel, Hobby plan | Static Next.js pages, always awake |
-| Backend (`api/`, agent, MCP servers) | Render, free web service | A normal long-running Python server: keeps runs in memory between review clicks, streams live steps, starts the MCP servers |
+| Website (`web/`, built to static files in `web/out`) | Azure Static Web Apps | Free |
+| Backend (`api/`, agent, MCP servers) | Azure App Service, Linux, Python 3.12 | F1 Free |
 
-**1. Backend on Render**
-1. Push the repo to GitHub, sign in to [Render](https://render.com) with GitHub.
-2. **New → Blueprint** → choose the repo. Render reads `render.yaml`.
-3. Fill in `GOOGLE_API_KEY` (free Gemini key) and leave `CORS_ORIGINS` for step 3.
-4. When it is live, open `https://<your-service>.onrender.com/api/health`. It should answer `{"ok": true}`.
+The backend needs a normal long-running Python server: it keeps each run in memory between review clicks,
+streams live steps, and starts the MCP servers. The website is plain files, so it loads instantly even
+when the free backend is idle.
 
-**2. Website on Vercel**
-1. Sign in to [Vercel](https://vercel.com) with GitHub → **Add New → Project** → import the repo.
-2. Set **Root Directory** to `web`.
-3. Add the environment variable `NEXT_PUBLIC_API_URL` = your Render address (no `/` at the end). Deploy.
+**Backend (App Service)**
+- Startup command: `python -m uvicorn api.main:app --host 0.0.0.0 --port 8000`
+- App settings: `LLM_PROVIDER=gemini`, `GEMINI_MODEL`, `GOOGLE_API_KEY`, `PUBLIC_DEMO=1`, `ADMIN_TOKEN`,
+  `MAX_REVISIONS=3`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`, and `CORS_ORIGINS` = the Static Web App address
+- Check: `https://<backend>/api/health` answers `{"ok": true}`
 
-**3. Connect them**: in Render → **Environment**, set `CORS_ORIGINS` to your Vercel address, then save (Render restarts).
+**Website (Static Web Apps)**
+- Build preset: Custom. App location `web`, output location `out`, no API location
+- `web/.env.production` holds `NEXT_PUBLIC_API_URL` = the backend address (public, not a secret)
 
-Notes about the free plans:
-- The Render service sleeps after 15 minutes without visitors and takes about a minute to wake. The website shows "Starting the server…" and retries by itself.
-- Render's disk is temporary, so the admin dashboard history starts again after the server sleeps or redeploys.
-- The hosted demo runs with `PUBLIC_DEMO=1` and no Langfuse keys, so visitors' CVs stay private and are not sent to a tracing service.
+Both deploy automatically from GitHub on every push (Azure adds the GitHub Actions workflows).
+
+Notes:
+- The F1 plan has a daily CPU limit and goes idle without visitors; the website shows "Starting the server…" and retries.
+- The hosted demo uses `PUBLIC_DEMO=1` and no Langfuse keys, so visitors' CVs stay private.
+- Other hosts also work: `render.yaml` is a ready Render Blueprint.
 
 ## Settings (`.env`)
 
