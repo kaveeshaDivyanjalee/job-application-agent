@@ -12,6 +12,11 @@ An AI agent that helps you apply for a job **honestly**. Paste a job advert and 
 Built with **LangGraph** and **LangChain**, **two custom MCP servers**, a **FastAPI** backend and a **Next.js** frontend.
 It runs on free tools only: a local model through Ollama, or the free Gemini tier.
 
+**Live demo: [job-application-agent-delta.vercel.app](https://job-application-agent-delta.vercel.app)**
+(website on Vercel, agent backend on Microsoft Azure App Service. The free backend sleeps when idle,
+so the first visit can take a minute to wake it up. Use the sample CV or upload your own; uploads are
+private and deleted after 60 minutes.)
+
 ![Review screen: two claims that are not in the CV are marked in the letter](docs/screenshots/3-review-fact-check.png)
 
 ## Screenshots
@@ -56,6 +61,7 @@ was not charged.
 | Privacy for a public demo | `PUBLIC_DEMO=1`: visitors see the sample CV and only their own uploads, which are private and deleted after 60 minutes; nothing is saved on the server |
 | Admin dashboard | `/admin`, protected by a token: runs per day, approval rate, common skill gaps, time per step, full step log per run (SQLite) |
 | Tracing | Langfuse Cloud (free Hobby plan): every node, Gemini call and MCP tool call with inputs, outputs and timings, grouped by session; plus a built-in step log for every run |
+| Cloud deployment | website on Vercel, agent backend on Azure App Service, both redeployed by GitHub on every push; a public-demo mode with a "waking up" screen for the free plans |
 | Tests | 19 offline pytest tests with a fake LLM and the real MCP servers (agent, MCP tools, API, privacy, PDFs) |
 
 ## Architecture
@@ -124,33 +130,41 @@ npm run dev
 - Admin dashboard: http://localhost:3001/admin (set `ADMIN_TOKEN` in `.env` first)
 - API docs: http://localhost:8000/docs
 
-## Deploy on Microsoft Azure (free with Azure for Students)
+## Deployment (how the live demo is hosted)
 
-| Part | Azure service | Plan |
-|---|---|---|
-| Website (`web/`, built to static files in `web/out`) | Azure Static Web Apps | Free |
-| Backend (`api/`, agent, MCP servers) | Azure App Service, Linux, Python 3.12 | F1 Free |
+| Part | Host | Plan | Address |
+|---|---|---|---|
+| Website (`web/`, Next.js built to static files) | **Vercel** | Hobby (free) | https://job-application-agent-delta.vercel.app |
+| Agent backend (`api/`, LangGraph agent, MCP servers) | **Microsoft Azure App Service**, Linux, Python 3.12, Central India | F1 Free (Azure for Students) | `https://job-agent-plan-….azurewebsites.net` |
+| AI model | **Google Gemini API** (`gemini-3.5-flash-lite`) | Free tier | |
+| CI/CD | **GitHub Actions** (backend, workflow added by Azure Deployment Center) and **Vercel Git integration** (website) | Free | Every push to `main` redeploys both |
 
-The backend needs a normal long-running Python server: it keeps each run in memory between review clicks,
-streams live steps, and starts the MCP servers. The website is plain files, so it loads instantly even
-when the free backend is idle.
+Why two hosts: the backend needs a normal long-running Python server (it keeps each run in memory between
+review clicks, streams live steps with Server-Sent Events and starts the MCP servers), so it runs on App
+Service. The website is plain static files, so on Vercel it opens instantly even while the free backend is
+waking up.
 
-**Backend (App Service)**
-- Startup command: `python -m uvicorn api.main:app --host 0.0.0.0 --port 8000`
-- App settings: `LLM_PROVIDER=gemini`, `GEMINI_MODEL`, `GOOGLE_API_KEY`, `PUBLIC_DEMO=1`, `ADMIN_TOKEN`,
-  `MAX_REVISIONS=3`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`, and `CORS_ORIGINS` = the Static Web App address
-- Check: `https://<backend>/api/health` answers `{"ok": true}`
+**Backend: Azure App Service**
+1. Create a Web App: Publish **Code**, **Python 3.12**, **Linux**, pricing plan **Free F1**.
+   (If a region says the F1 quota is 0, pick another region; Central India worked here.)
+2. Deployment Center: Source **GitHub**, this repo, branch `main`. Azure adds the GitHub Actions workflow.
+   If "role assignment already exists" appears, turn on SCM Basic Auth Publishing Credentials and choose
+   **Basic authentication**.
+3. Startup command: `python -m uvicorn api.main:app --host 0.0.0.0 --port 8000`
+4. Environment variables: `LLM_PROVIDER=gemini`, `GEMINI_MODEL`, `GOOGLE_API_KEY`, `PUBLIC_DEMO=1`,
+   `ADMIN_TOKEN`, `MAX_REVISIONS=3`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`,
+   and `CORS_ORIGINS` = the Vercel address (no `/` at the end)
+5. Check: `https://<backend>/api/health` answers `{"ok": true}`
 
-**Website (Static Web Apps)**
-- Build preset: Custom. App location `web`, output location `out`, no API location
-- `web/.env.production` holds `NEXT_PUBLIC_API_URL` = the backend address (public, not a secret)
-
-Both deploy automatically from GitHub on every push (Azure adds the GitHub Actions workflows).
+**Website: Vercel**
+1. Import the repo, set **Root Directory** to `web` (framework Next.js), deploy.
+2. `web/.env.production` holds `NEXT_PUBLIC_API_URL` = the backend address (public, not a secret).
 
 Notes:
 - The F1 plan has a daily CPU limit and goes idle without visitors; the website shows "Starting the server…" and retries.
 - The hosted demo uses `PUBLIC_DEMO=1` and no Langfuse keys, so visitors' CVs stay private.
-- Other hosts also work: `render.yaml` is a ready Render Blueprint.
+- Azure Static Web Apps (Free) can also host `web/out` where the subscription's allowed regions include it,
+  and `render.yaml` is a ready Render Blueprint for the backend.
 
 ## Settings (`.env`)
 
@@ -248,6 +262,16 @@ fact-checking it. Skill matching is plain Python (no AI), so the match score is 
 | jsdiff (`diff`) | 9.0 | Word-by-word comparison between letter drafts |
 | Geist Sans + Geist Serif | 1.9 | Fonts (bundled, work offline) |
 | ESLint | 10 | Code checks |
+
+**Hosting and CI/CD**
+
+| Technology | What it does here |
+|---|---|
+| Microsoft Azure App Service (Linux, F1 Free) | Runs the FastAPI agent backend and the MCP servers |
+| Vercel (Hobby) | Hosts the Next.js website as static files |
+| GitHub Actions | Builds and deploys the backend to Azure on every push |
+| Vercel Git integration | Rebuilds the website on every push |
+| Azure for Students | Free Azure subscription used for the backend |
 
 **Testing and tools**
 

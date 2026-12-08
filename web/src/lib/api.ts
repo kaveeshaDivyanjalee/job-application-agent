@@ -86,7 +86,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${API_BASE}${path}`, init);
   } catch {
-    throw new ApiError(0, `Can't reach the API at ${API_BASE}. Start it with: uvicorn api.main:app --port 8000`);
+    const local = API_BASE.includes("localhost") || API_BASE.includes("127.0.0.1");
+    throw new ApiError(
+      0,
+      local
+        ? `Can't reach the API at ${API_BASE}. Start it with: uvicorn api.main:app --port 8000`
+        : "The demo server is not answering right now. Please try again in a few minutes.",
+    );
   }
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
